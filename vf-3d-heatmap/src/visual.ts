@@ -977,7 +977,22 @@ export class Visual implements IVisual {
         const rows = new Map<string, Cell[]>();
         const addTo = (k: string, c: Cell) => { const l = rows.get(k); if (l) l.push(c); else rows.set(k, [c]); };
         if (vis.some((c) => c.aisle !== "")) {
-            for (const c of vis) addTo("a:" + c.aisle, c);
+            // One aisle can have racks on both sides of a walkway: split each aisle into its separate parallel lines.
+            const byAisle = new Map<string, Cell[]>();
+            for (const c of vis) { const l = byAisle.get(c.aisle); if (l) l.push(c); else byAisle.set(c.aisle, [c]); }
+            byAisle.forEach((list, aisle) => {
+                let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+                for (const c of list) { x0 = Math.min(x0, c.px); x1 = Math.max(x1, c.px); y0 = Math.min(y0, c.py); y1 = Math.max(y1, c.py); }
+                const alongX = x1 - x0 > y1 - y0;
+                const cross = (c: Cell) => (alongX ? c.py : c.px);
+                const sorted = list.slice().sort((a, b) => cross(a) - cross(b));
+                let n = 0, last = -Infinity;
+                for (const c of sorted) {
+                    if (last !== -Infinity && cross(c) - last > 1.5) n++;
+                    last = cross(c);
+                    addTo(`a:${aisle}:${n}`, c);
+                }
+            });
         } else {
             const nx = new Map<string, number>(), ny = new Map<string, number>();
             for (const c of vis) {
